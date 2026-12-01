@@ -1,14 +1,14 @@
 {
-  "version": "9.0.158",
-  "generation": 671,
+  "version": "9.0.159",
+  "generation": 674,
   "weights": {
-    "freq": 0.1343,
-    "gap": 0.1911,
-    "markov": 0.0966,
-    "window": 0.2541,
-    "cycle": 0.1252,
-    "trend": 0.1429,
-    "pair": 0.0558
+    "freq": 0.1073,
+    "gap": 0.2151,
+    "markov": 0.0699,
+    "window": 0.2672,
+    "cycle": 0.1316,
+    "trend": 0.1503,
+    "pair": 0.0587
   },
   "sharp_exp": 1.17,
   "core_pct": 0.45,
@@ -837,6 +837,11 @@
       "gen": 671,
       "fitness": 11.1,
       "timestamp": "2026-11-29T22:04:22.973690"
+    },
+    {
+      "gen": 674,
+      "fitness": 11.3667,
+      "timestamp": "2026-12-01T05:36:35.454972"
     }
   ]
 }
