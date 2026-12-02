@@ -130,10 +130,10 @@ Por padrão, as ferramentas são somente leitura, cálculo e geração de prévi
 não persistente. Opcionalmente, no transporte stdio e somente quando
 LOTOMASTER_MCP_ENABLE_BRANCH_EDIT=1, há edição de arquivos de código permitidos
 ou do README funcional na branch feature/lotomaster-public-parity, com SHA-256 esperado;
-avaliações, mapeamentos e estudos congelados ficam fora do escopo. Também há
-revisão do diff e verificações fixas. A edição substitui atomicamente o arquivo
-permitido por um temporário transitório no mesmo diretório; não cria arquivos
-finais do projeto nem apaga arquivos. A checagem SHA-256 é otimista e best-effort.
+avaliações, mapeamentos e estudos congelados ficam fora do escopo. Arquivos
+em lotomaster/static, servidos pela API em /assets, também são somente leitura.
+Também há revisão do diff e verificações fixas. A edição substitui atomicamente o arquivo
+permitido por um temporário transitório no mesmo diretório; não cria arquivos finais do projeto nem apaga arquivos. A checagem SHA-256 é otimista e best-effort.
 Exija exclusividade do checkout durante a edição: um lock local não impede Git externo
 ou outro processo de trocar a branch/arquivo entre a validação e a escrita. O campo
 branch informa a branch capturada no início da chamada, não garante a branch no instante
@@ -598,7 +598,7 @@ BRANCH_EDIT_TOOLS: list[dict[str, Any]] = [
     {
         "name": "edit_branch_file",
         "title": "Editar arquivo existente na branch autorizada",
-        "description": "Substitui o conteúdo de um único arquivo de código existente sob lotomaster/ ou do README funcional, somente via stdio com opt-in e na branch feature/lotomaster-public-parity. Exige o SHA-256 atual. A checagem otimista de conflito é best-effort e não bloqueia escritores externos; confirme o diff após editar. Avaliações, mapeamentos, estudos congelados e caminhos marcados como experimentos ficam bloqueados. Não cria novos arquivos do projeto nem apaga arquivos; a substituição atômica usa um temporário transitório no mesmo diretório. Não altera o banco nem faz commit ou publicação.",
+        "description": "Substitui o conteúdo de um único arquivo de código existente sob lotomaster/ ou do README funcional, somente via stdio com opt-in e na branch feature/lotomaster-public-parity. Arquivos sob lotomaster/static, servidos pela API em /assets, são somente leitura. Exige o SHA-256 atual. A checagem otimista de conflito é best-effort e não bloqueia escritores externos; confirme o diff após editar. Avaliações, mapeamentos, estudos congelados e caminhos marcados como experimentos ficam bloqueados. Não cria novos arquivos do projeto nem apaga arquivos; a substituição atômica usa um temporário transitório no mesmo diretório. Não altera o banco nem faz commit ou publicação.",
         "inputSchema": {
             "type": "object", "properties": {
                 "path": {"type": "string", "description": "Caminho relativo canônico, por exemplo lotomaster/mcp_server.py."},
@@ -1001,6 +1001,8 @@ def _editable_path_components(requested: Any) -> list[str]:
         or _has_sensitive_path_component(parts)
     ):
         raise ValueError("O caminho deve ser canônico e permanecer sob lotomaster/.")
+    if parts[1].casefold() == "static":
+        raise ValueError("Arquivos servidos pela aplicação em lotomaster/static são somente leitura.")
     if any(marker in part.casefold() for part in parts[1:] for marker in PROTECTED_EDIT_PATH_MARKERS):
         raise ValueError("Avaliações, mapeamentos e estudos congelados estão fora do escopo de edição.")
     filename = parts[-1].casefold()

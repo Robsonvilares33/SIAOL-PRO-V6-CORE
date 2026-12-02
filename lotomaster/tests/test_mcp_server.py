@@ -913,6 +913,28 @@ class MCPBranchEditTests(unittest.TestCase):
                 ["lotomaster", "z", "target.py"],
             )
 
+    def test_editor_rejects_fastapi_served_static_assets(self):
+        temporary, root, _ = self._repo()
+        self.addCleanup(temporary.cleanup)
+        target = root / "lotomaster" / "static" / "app.js"
+        target.parent.mkdir()
+        original = "window.fixture = 'original';\n"
+        target.write_text(original, encoding="utf-8")
+        expected_sha256 = hashlib.sha256(target.read_bytes()).hexdigest()
+        with patch.object(mcp_server, "REPO_ROOT", root), patch.dict(
+            os.environ, {"LOTOMASTER_MCP_ENABLE_BRANCH_EDIT": "1"},
+        ):
+            response = mcp_server._dispatch({
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "edit_branch_file", "arguments": {
+                    "path": "lotomaster/static/app.js", "expected_sha256": expected_sha256,
+                    "content": "window.fixture = 'changed';\n",
+                }},
+            }, transport="stdio")
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("somente leitura", response["result"]["content"][0]["text"])
+        self.assertEqual(target.read_text(encoding="utf-8"), original)
+
     def test_edit_uses_expected_hash_and_diff_redacts_sensitive_values(self):
         temporary, root, target = self._repo()
         self.addCleanup(temporary.cleanup)
