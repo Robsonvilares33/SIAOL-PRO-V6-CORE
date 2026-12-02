@@ -1,6 +1,6 @@
 {
-  "version": "9.0.159",
-  "generation": 674,
+  "version": "9.0.160",
+  "generation": 677,
   "weights": {
     "freq": 0.1073,
     "gap": 0.2151,
@@ -13,7 +13,7 @@
   "sharp_exp": 1.17,
   "core_pct": 0.45,
   "pool_mult": 1.3,
-  "pair_boost_factor": 0.572,
+  "pair_boost_factor": 0.667,
   "windows": [
     {
       "size": 5,
@@ -842,6 +842,11 @@
       "gen": 674,
       "fitness": 11.3667,
       "timestamp": "2026-12-01T05:36:35.454972"
+    },
+    {
+      "gen": 677,
+      "fitness": 11.2667,
+      "timestamp": "2026-12-02T12:58:43.807686"
     }
   ]
 }
