@@ -10,6 +10,14 @@ from lotomaster.engine import _hypergeometric_counts, _quadrant_allocation_weigh
 
 
 class ProbabilityDistributionTests(unittest.TestCase):
+    def test_megasena_default_jackpot_probability_uses_exact_integer_counts(self):
+        result = ticket_probability("megasena")
+
+        self.assertEqual(result["event"], "6 acertos")
+        self.assertEqual(result["favorable_outcomes"], "1")
+        self.assertEqual(result["total_outcomes"], "50063860")
+        self.assertEqual(result["one_in"], 50_063_860)
+
     def test_primary_events_expose_exact_integer_counts_for_all_modalities(self):
         for game in ("megasena", "lotofacil", "lotomania", "quina", "diadesorte", "duplasena", "timemania", "supersete", "maismilionaria"):
             with self.subTest(game=game):
