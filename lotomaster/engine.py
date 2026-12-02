@@ -1,5 +1,5 @@
 """Serviços de negócio da Lotomaster: histórico oficial, geração e conferência de jogos."""
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 import logging
 from math import comb, isfinite, prod
 from datetime import datetime, timezone
@@ -24,6 +24,8 @@ _latest_condition = threading.Condition(_latest_lock)
 _latest_refresh_counts: dict[str, int] = {}
 _gap_fill_pool = ThreadPoolExecutor(max_workers=_GAP_FILL_WORKERS, thread_name_prefix="lotomaster-gap-fill")
 _gap_fill_slots = threading.BoundedSemaphore(_GAP_FILL_WORKERS)
+_gap_fill_lock = threading.Lock()
+_gap_fill_inflight: dict[tuple[str, int], Future] = {}
 
 
 def _fetch_and_save_gap(key: str, contest: int) -> None:
@@ -38,22 +40,46 @@ def _fetch_and_save_gap(key: str, contest: int) -> None:
         _gap_fill_slots.release()
 
 
+def _finish_gap_fill(task: tuple[str, int], future: Future) -> None:
+    if future.cancelled():
+        _gap_fill_slots.release()
+    with _gap_fill_lock:
+        if _gap_fill_inflight.get(task) is future:
+            _gap_fill_inflight.pop(task, None)
+
+
+def _get_or_submit_gap_fill(key: str, contest: int) -> Future | None:
+    task = (key, contest)
+    with _gap_fill_lock:
+        future = _gap_fill_inflight.get(task)
+        if future is not None and future.done():
+            _gap_fill_inflight.pop(task, None)
+            future = None
+        if future is not None:
+            return future
+        if not _gap_fill_slots.acquire(blocking=False):
+            return None
+        try:
+            future = _gap_fill_pool.submit(_fetch_and_save_gap, key, contest)
+        except Exception:
+            _gap_fill_slots.release()
+            raise
+        _gap_fill_inflight[task] = future
+    future.add_done_callback(lambda done, task=task: _finish_gap_fill(task, done))
+    return future
+
+
 def _fill_missing_draws(key: str, contests: list[int]) -> None:
     deadline = time.monotonic() + _GAP_FILL_BUDGET_SECONDS
     pending = set()
     next_index = 0
     while time.monotonic() < deadline:
         while len(pending) < _GAP_FILL_WORKERS and next_index < len(contests):
-            if not _gap_fill_slots.acquire(blocking=False):
-                break
             contest = contests[next_index]
             next_index += 1
-            try:
-                future = _gap_fill_pool.submit(_fetch_and_save_gap, key, contest)
-            except Exception:
-                _gap_fill_slots.release()
-                raise
-            future.add_done_callback(lambda done: _gap_fill_slots.release() if done.cancelled() else None)
+            future = _get_or_submit_gap_fill(key, contest)
+            if future is None:
+                break
             pending.add(future)
         if not pending:
             break
@@ -63,8 +89,8 @@ def _fill_missing_draws(key: str, contests: list[int]) -> None:
         )
         if not completed:
             break
-    for future in pending:
-        future.cancel()
+    # Futures may be shared with another request; let each worker finish and
+    # release its slot rather than cancelling work a different caller awaits.
 
 
 def _contest_number(draw: dict | None) -> int:
