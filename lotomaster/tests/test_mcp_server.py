@@ -300,6 +300,7 @@ class MCPReadOnlyTests(unittest.TestCase):
                 patch.object(mcp_server, "_project_file_index", return_value=[{"path": "lotomaster/valid.py"}]),
                 patch.object(mcp_server, "_run_fixed_check", side_effect=pass_unrelated_check),
                 patch.object(mcp_server.shutil, "which", return_value="/controlled/node"),
+                patch.dict(os.environ, {"LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION": "1"}),
             ):
                 result = mcp_server._run_branch_checks("stdio")
             syntax = next(check for check in result["checks"] if check["check"] == "python_syntax")
@@ -308,6 +309,33 @@ class MCPReadOnlyTests(unittest.TestCase):
             self.assertTrue(result["all_passed"])
             self.assertTrue(checks_called)
             self.assertFalse(list(root.rglob("*.pyc")))
+
+    def test_branch_checks_skip_unittest_without_separate_opt_in(self):
+        calls = []
+
+        def pass_check(label, *_args, **_kwargs):
+            calls.append(label)
+            return {"check": label, "passed": True}
+
+        with (
+            patch.object(mcp_server, "_assert_branch_edit_access", return_value=mcp_server.EDITABLE_BRANCH),
+            patch.object(mcp_server, "_working_tree_fingerprint", side_effect=["stable", "stable"]),
+            patch.object(mcp_server, "_project_file_index", return_value=[]),
+            patch.object(mcp_server, "_run_fixed_check", side_effect=pass_check),
+            patch.object(mcp_server.shutil, "which", return_value="/controlled/node"),
+            patch.dict(os.environ, {"LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION": "0"}),
+        ):
+            result = mcp_server._run_branch_checks("stdio")
+
+        unittest_check = next(item for item in result["checks"] if item["check"] == "unittest_lotomaster")
+        self.assertTrue(unittest_check["skipped"])
+        self.assertEqual(
+            unittest_check["requires_explicit_opt_in"],
+            "LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION=1",
+        )
+        self.assertNotIn("unittest_lotomaster", calls)
+        self.assertFalse(result["all_passed"])
+
     def test_read_project_file_omits_digest_without_edit_authorization(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -2004,7 +2032,10 @@ class MCPBranchEditTests(unittest.TestCase):
             patch.object(mcp_server, "_project_file_index", return_value=[]),
             patch.object(mcp_server, "_run_fixed_check", side_effect=fake_check),
             patch.object(mcp_server.shutil, "which", return_value="/usr/bin/node"),
-            patch.dict(os.environ, {"OPENAI_API_KEY": "do-not-pass"}),
+            patch.dict(os.environ, {
+                "OPENAI_API_KEY": "do-not-pass",
+                "LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION": "1",
+            }),
         ):
             result = mcp_server._run_branch_checks("stdio")
         self.assertTrue(result["all_passed"])

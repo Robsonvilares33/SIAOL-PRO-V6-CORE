@@ -614,7 +614,7 @@ BRANCH_EDIT_TOOLS: list[dict[str, Any]] = [
     {
         "name": "run_branch_checks",
         "title": "Executar verificações fixas da branch",
-        "description": "Executa os testes unittest de lotomaster/tests (que podem executar código/testes com acesso à rede), parsing em memória dos arquivos Python seguros listados pelo MCP sem gerar bytecode, node --check em dois arquivos JS fixos e git diff --check. Disponível somente via stdio com opt-in, na branch autorizada; usa banco temporário e ambiente filho sem credenciais de provedor.",
+        "description": "Executa parsing em memória dos arquivos Python seguros, node --check em dois arquivos JS fixos e git diff --check. unittest de lotomaster/tests fica desabilitado salvo opt-in adicional LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION=1; esses testes executam código do checkout com as permissões locais do processo e não são isolados por banco temporário/ambiente reduzido. Disponível somente via stdio com opt-in de edição, na branch autorizada.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
     },
@@ -2134,11 +2134,18 @@ def _run_branch_checks(transport: str) -> dict[str, Any]:
             "PYTHONNOUSERSITE": "1",
             "CI": "1",
         }
-        checks.append(_run_fixed_check(
-            "unittest_lotomaster",
-            [sys.executable, "-m", "unittest", "discover", "-s", "lotomaster/tests", "-p", "test*.py"],
-            child_env, MAX_CHECK_TIMEOUT_SECONDS,
-        ))
+        if os.environ.get("LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION") == "1":
+            checks.append(_run_fixed_check(
+                "unittest_lotomaster",
+                [sys.executable, "-m", "unittest", "discover", "-s", "lotomaster/tests", "-p", "test*.py"],
+                child_env, MAX_CHECK_TIMEOUT_SECONDS,
+            ))
+        else:
+            checks.append({
+                "check": "unittest_lotomaster", "passed": False, "skipped": True,
+                "requires_explicit_opt_in": "LOTOMASTER_MCP_ENABLE_UNITTEST_EXECUTION=1",
+                "output_excerpt": "Testes não executados: eles executam código local e exigem opt-in separado; os demais checks continuam.",
+            })
         try:
             python_files = [
                 item["path"] for item in _project_file_index()
