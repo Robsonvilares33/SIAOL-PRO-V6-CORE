@@ -157,10 +157,12 @@ class MCPHTTPTests(unittest.TestCase):
             self.assertEqual(status, 200)
             names = {tool["name"] for tool in json.loads(body)["result"]["tools"]}
             self.assertFalse({"list_project_files", "read_project_file"} & names)
-            denied = self.post({
-                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-                "params": {"name": "read_project_file", "arguments": {"path": "lotomaster/unpublished.txt"}},
-            })
+            with patch.object(mcp_server, "_tool_result") as tool_result:
+                denied = self.post({
+                    "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                    "params": {"name": "read_project_file", "arguments": {"path": "lotomaster/unpublished.txt"}},
+                })
+                tool_result.assert_not_called()
             self.assertTrue(json.loads(denied[2])["result"]["isError"])
 
         with tempfile.TemporaryDirectory() as temp:
@@ -873,7 +875,10 @@ class MCPBranchEditTests(unittest.TestCase):
             self.assertEqual(len(disabled_names), 9)
         temporary, root, _ = self._repo()
         self.addCleanup(temporary.cleanup)
-        with patch.object(mcp_server, "REPO_ROOT", root), patch.dict(os.environ, {"LOTOMASTER_MCP_ENABLE_BRANCH_EDIT": "1"}):
+        with patch.object(mcp_server, "REPO_ROOT", root), patch.dict(os.environ, {
+            "LOTOMASTER_MCP_ENABLE_BRANCH_EDIT": "1",
+            mcp_server.HTTP_PROJECT_FILES_OPT_IN: "0",
+        }):
             stdio = mcp_server._dispatch({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, transport="stdio")
             stdio_init = mcp_server._dispatch({"jsonrpc": "2.0", "id": 5, "method": "initialize", "params": {}}, transport="stdio")
             http = mcp_server._dispatch({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, transport="http")
