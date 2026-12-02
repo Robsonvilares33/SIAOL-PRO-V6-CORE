@@ -26,12 +26,14 @@ class MCPHTTPTests(unittest.TestCase):
             "LOTOMASTER_MCP_BEARER_TOKEN",
             "LOTOMASTER_MCP_ALLOWED_HOSTS",
             "LOTOMASTER_MCP_ALLOWED_ORIGINS",
+            mcp_server.HTTP_PROJECT_FILES_OPT_IN,
         )
         cls._old_environment = {key: os.environ.get(key) for key in cls._env_keys}
         cls.addClassCleanup(cls._restore_environment)
         os.environ["LOTOMASTER_MCP_BEARER_TOKEN"] = TOKEN
         os.environ["LOTOMASTER_MCP_ALLOWED_HOSTS"] = "127.0.0.1,localhost"
         os.environ["LOTOMASTER_MCP_ALLOWED_ORIGINS"] = "http://127.0.0.1,http://localhost"
+        os.environ[mcp_server.HTTP_PROJECT_FILES_OPT_IN] = "0"
         cls.server = mcp_server.BoundedMCPHTTPServer(("127.0.0.1", 0), mcp_server.MCPHandler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         try:
@@ -143,12 +145,55 @@ class MCPHTTPTests(unittest.TestCase):
         names = {tool["name"] for tool in json.loads(body)["result"]["tools"]}
         self.assertEqual(names, {
             "lottery_catalog", "get_lottery_rules", "read_history", "analyze_draws",
-            "calculate_ticket_probability", "generate_ticket_preview", "list_project_files",
-            "read_project_file", "analyze_games",
+            "calculate_ticket_probability", "generate_ticket_preview", "analyze_games",
         })
         status, _, body = self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
         self.assertEqual(status, 202)
         self.assertEqual(body, b"")
+
+    def test_http_project_file_tools_require_explicit_opt_in(self):
+        with patch.dict(os.environ, {mcp_server.HTTP_PROJECT_FILES_OPT_IN: "0"}):
+            status, _, body = self.post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            self.assertEqual(status, 200)
+            names = {tool["name"] for tool in json.loads(body)["result"]["tools"]}
+            self.assertFalse({"list_project_files", "read_project_file"} & names)
+            denied = self.post({
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "read_project_file", "arguments": {"path": "lotomaster/unpublished.txt"}},
+            })
+            self.assertTrue(json.loads(denied[2])["result"]["isError"])
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "--quiet", str(root)], check=True, capture_output=True, timeout=10)
+            target = root / "lotomaster" / "unpublished.txt"
+            target.parent.mkdir()
+            marker = "fixture-only unpublished checkout note"
+            target.write_text(marker, encoding="utf-8")
+            git_status = subprocess.run(
+                ["git", "-C", str(root), "status", "--short", "--untracked-files=all"],
+                check=True, capture_output=True, text=True, timeout=10,
+            )
+            self.assertIn("?? lotomaster/unpublished.txt", git_status.stdout)
+            with (
+                patch.object(mcp_server, "REPO_ROOT", root),
+                patch.dict(os.environ, {mcp_server.HTTP_PROJECT_FILES_OPT_IN: "1"}),
+            ):
+                status, _, body = self.post({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+                self.assertEqual(status, 200)
+                names = {tool["name"] for tool in json.loads(body)["result"]["tools"]}
+                self.assertTrue({"list_project_files", "read_project_file"} <= names)
+                listed = self.post({
+                    "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                    "params": {"name": "list_project_files", "arguments": {"path_prefix": "lotomaster"}},
+                })
+                listed_items = json.loads(listed[2])["result"]["structuredContent"]["items"]
+                self.assertIn("lotomaster/unpublished.txt", {item["path"] for item in listed_items})
+                read = self.post({
+                    "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                    "params": {"name": "read_project_file", "arguments": {"path": "lotomaster/unpublished.txt"}},
+                })
+                self.assertIn(marker, json.loads(read[2])["result"]["structuredContent"]["content"])
 
     def test_streamable_http_initialize_then_tool_call_uses_negotiated_version(self):
         status, _, body = self.post({
@@ -836,8 +881,9 @@ class MCPBranchEditTests(unittest.TestCase):
             http_names = {item["name"] for item in http["result"]["tools"]}
             self.assertTrue({"edit_branch_file", "review_branch_diff", "run_branch_checks"} <= stdio_names)
             self.assertIn("Modo opcional de edição local ativo", stdio_init["result"]["instructions"])
-            self.assertEqual(len(http_names), 9)
+            self.assertEqual(len(http_names), 7)
             self.assertFalse({"edit_branch_file", "review_branch_diff", "run_branch_checks"} & http_names)
+            self.assertFalse({"list_project_files", "read_project_file"} & http_names)
             denied = mcp_server._dispatch({
                 "jsonrpc": "2.0", "id": 3, "method": "tools/call",
                 "params": {"name": "edit_branch_file", "arguments": {}},
