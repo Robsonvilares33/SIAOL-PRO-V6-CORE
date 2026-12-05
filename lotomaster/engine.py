@@ -4,7 +4,7 @@ import logging
 from math import comb, isfinite, prod
 from datetime import datetime, timezone
 import random
-from itertools import combinations, product
+from itertools import accumulate, combinations, product
 import threading
 import time
 
@@ -406,8 +406,8 @@ def generate_tickets(game: str, options: dict | None = None) -> list[dict]:
     tries = max(300, count * 300)
     requested_weights = bool(weights)
     weighted = requested_weights and any(number in available for number in weights)
-    allocation_weights = (
-        _quadrant_allocation_weights(available_q, allocations, fixed_q)
+    allocation_cum_weights = (
+        list(accumulate(_quadrant_allocation_weights(available_q, allocations, fixed_q)))
         if allocations is not None else None
     )
     for ticket_index in range(count):
@@ -417,7 +417,7 @@ def generate_tickets(game: str, options: dict | None = None) -> list[dict]:
         for use_weights, attempt_limit in sampling_passes:
             for _ in range(attempt_limit):
                 if allocations is not None:
-                    allocation = rng.choices(allocations, weights=allocation_weights, k=1)[0]
+                    allocation = rng.choices(allocations, cum_weights=allocation_cum_weights, k=1)[0]
                     numbers = []
                     for sector, pool, total in zip(sectors, available_q, allocation):
                         fixed_sector = [n for n in fixed if n in sector]
