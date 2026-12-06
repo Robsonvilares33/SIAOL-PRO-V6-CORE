@@ -50,4 +50,4 @@ jobs:
       - name: Run Lotomaster tests
         run: python -m pytest -q lotomaster/tests
       - name: Run combination-count validation test (verbose)
-        run: python -m pytest -v lotomaster/tests/test_combination_counter_round.py
+        run: python -m pytest -v 'lotomaster/tests/test_combination_counter_round.py::CombinationCounterTests::test_route_rejects_invalid_and_non_integer_inputs'
