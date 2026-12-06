@@ -67,6 +67,9 @@ class CombinationCounterTests(unittest.TestCase):
             "pick_count=15&fixed_count=-1&removed_count=0",
             "pick_count=15&fixed_count=0&removed_count=11",
             "pick_count=15.5&fixed_count=0&removed_count=0",
+            "pick_count=abc&fixed_count=0&removed_count=0",
+            "pick_count=15&fixed_count=abc&removed_count=0",
+            "pick_count=15&fixed_count=0&removed_count=abc",
         ]
         for query in invalid_queries:
             with self.subTest(query=query):
