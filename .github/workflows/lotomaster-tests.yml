@@ -49,3 +49,5 @@ jobs:
           python -m pip freeze
       - name: Run Lotomaster tests
         run: python -m pytest -q lotomaster/tests
+      - name: Run combination-count validation test (verbose)
+        run: python -m pytest -v lotomaster/tests/test_combination_counter_round.py
