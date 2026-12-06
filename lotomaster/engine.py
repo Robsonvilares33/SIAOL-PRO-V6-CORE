@@ -708,7 +708,13 @@ def _validate_generator_filters(spec: dict, filters: dict, pick_count: int) -> N
             raise ValueError(f"{low} não pode ser maior que {high}.")
 
 
-def simulate_tickets(game: str, tickets: list[dict], draw: dict) -> list[dict]:
+def simulate_tickets(
+    game: str,
+    tickets: list[dict],
+    draw: dict,
+    *,
+    include_subbet_awards: bool = True,
+) -> list[dict]:
     spec = get_spec(game)
     results = []
     for idx, ticket in enumerate(tickets, 1):
@@ -755,7 +761,7 @@ def simulate_tickets(game: str, tickets: list[dict], draw: dict) -> list[dict]:
             extra["award_counts"] = award_counts
             extra["winning_subbets"] = sum(award_counts.values())
             extra["award_tiers_overlap"] = len(award_counts) > 1
-            if len(numbers) == 6:
+            if include_subbet_awards and len(numbers) == 6:
                 extra["subbet_awards"] = [
                     {"trevos": list(pair), "trevo_hits": len(set(pair) & set(drawn_trevos)),
                      "award": _million_award(main_hits, len(set(pair) & set(drawn_trevos)))}
@@ -767,7 +773,12 @@ def simulate_tickets(game: str, tickets: list[dict], draw: dict) -> list[dict]:
 
 
 def simulate_ticket_history(game: str, tickets: list[dict], draws: list[dict]) -> dict:
-    """Conferência própria contra histórico normalizado entregue pelo cliente, sem I/O."""
+    """Conferência contra histórico normalizado, sem I/O.
+
+    Em +Milionária, ``subbet_awards`` é omitido nos resultados por concurso para
+    reduzir payload; sua ausência aqui não indica tamanho do bilhete.
+    ``award_counts`` e ``winning_subbets`` permanecem disponíveis por bilhete.
+    """
     spec = get_spec(game)
     if not isinstance(tickets, list) or not 1 <= len(tickets) <= 500:
         raise ValueError("Informe de 1 a 500 jogos.")
@@ -826,7 +837,9 @@ def simulate_ticket_history(game: str, tickets: list[dict], draws: list[dict]) -
         _validate_ticket(spec, ticket)
     by_draw, summary = [], {}
     for draw in normalized_draws:
-        results = simulate_tickets(spec["key"], tickets, draw)
+        results = simulate_tickets(
+            spec["key"], tickets, draw, include_subbet_awards=False
+        )
         for result in results:
             award = result.get("award")
             if spec["key"] == "duplasena":
