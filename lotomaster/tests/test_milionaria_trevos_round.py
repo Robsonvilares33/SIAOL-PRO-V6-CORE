@@ -27,9 +27,25 @@ class MilionariaTrevosRoundTests(unittest.TestCase):
             "Faixa 1 · 6 acertos + 2 trevos": 1,
             "Faixa 2 · 6 acertos + 1 ou nenhum trevo": 2,
         })
+        history_result = report["draws"][0]["results"][0]
+        self.assertEqual(history_result["subbets_total"], 3)
+        self.assertEqual(history_result["winning_subbets"], 3)
+        self.assertEqual(history_result["award_counts"], report["summary"])
+        self.assertNotIn("subbet_awards", history_result)
+        direct_multi_result = simulate_tickets("maismilionaria", [multi], draw)[0]
+        for field in ("award", "award_counts", "winning_subbets", "subbets_total"):
+            self.assertEqual(history_result[field], direct_multi_result[field], field)
+        self.assertIn("subbet_awards", direct_multi_result)
+
         simple = dict(multi, bonus={"trevos": [1, 2]})
-        result = simulate_tickets("maismilionaria", [simple], draw)[0]
-        self.assertEqual(result["award"], "Faixa 1 · 6 acertos + 2 trevos")
+        simple_history = simulate_ticket_history("maismilionaria", [simple], [draw])
+        simple_history_result = simple_history["draws"][0]["results"][0]
+        simple_direct_result = simulate_tickets("maismilionaria", [simple], draw)[0]
+        for field in ("award", "award_counts", "winning_subbets", "subbets_total"):
+            self.assertEqual(simple_history_result[field], simple_direct_result[field], field)
+        self.assertNotIn("subbet_awards", simple_history_result)
+        self.assertEqual(simple_direct_result["award"], "Faixa 1 · 6 acertos + 2 trevos")
+        self.assertEqual(len(simple_direct_result["subbet_awards"]), 1)
 
     def test_exhaustive_probability_presence_union_and_overlap_for_two_to_six(self):
         tier_defs = (
