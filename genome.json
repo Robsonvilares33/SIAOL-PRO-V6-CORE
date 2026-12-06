@@ -1,14 +1,14 @@
 {
-  "version": "9.0.163",
-  "generation": 684,
+  "version": "9.0.164",
+  "generation": 687,
   "weights": {
-    "freq": 0.1432,
-    "gap": 0.2513,
-    "markov": 0.0531,
-    "window": 0.2042,
-    "cycle": 0.1266,
-    "trend": 0.1446,
-    "pair": 0.0771
+    "freq": 0.1372,
+    "gap": 0.2639,
+    "markov": 0.0509,
+    "window": 0.2142,
+    "cycle": 0.1213,
+    "trend": 0.1386,
+    "pair": 0.0739
   },
   "sharp_exp": 1.29,
   "core_pct": 0.45,
@@ -44,7 +44,7 @@
     "sum_sigma": 0.605,
     "even_sigma": 0.853,
     "consec_sigma_low": 1.069,
-    "consec_sigma_high": 1.319,
+    "consec_sigma_high": 1.175,
     "require_all_quadrants": true
   },
   "fitness_history": [
@@ -862,6 +862,11 @@
       "gen": 684,
       "fitness": 11.5,
       "timestamp": "2026-12-05T22:13:36.754330"
+    },
+    {
+      "gen": 687,
+      "fitness": 11.0333,
+      "timestamp": "2026-12-06T22:17:58.894109"
     }
   ]
 }
