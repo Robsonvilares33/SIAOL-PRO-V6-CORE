@@ -51,3 +51,5 @@ jobs:
         run: python -m pytest -q lotomaster/tests
       - name: Run combination-count validation test (verbose)
         run: python -m pytest -v 'lotomaster/tests/test_combination_counter_round.py::CombinationCounterTests::test_route_rejects_invalid_and_non_integer_inputs'
+      - name: Run valid query contract test (verbose)
+        run: python -m pytest -v 'lotomaster/tests/test_combination_counter_round.py::CombinationCounterTests::test_route_accepts_valid_game_and_draw_inputs'
