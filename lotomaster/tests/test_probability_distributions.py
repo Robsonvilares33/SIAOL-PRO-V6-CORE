@@ -165,10 +165,13 @@ class ProbabilityDistributionTests(unittest.TestCase):
     def test_quadrant_generation_chooses_allocations_with_combinatorial_weights(self):
         class FixedRng:
             def __init__(self):
-                self.weights = None
+                self.cum_weights = None
 
-            def choices(self, population, weights, k):
-                self.weights = list(weights)
+            def choices(self, population, weights=None, *, cum_weights=None, k=1):
+                if weights is not None and cum_weights is not None:
+                    raise TypeError("cannot specify both weights and cum_weights")
+                selected_weights = cum_weights if cum_weights is not None else weights
+                self.cum_weights = list(selected_weights)
                 return [population[0]]
 
             def sample(self, population, count):
@@ -181,8 +184,9 @@ class ProbabilityDistributionTests(unittest.TestCase):
              patch("lotomaster.engine.random.Random", return_value=rng):
             tickets = generate_tickets("lotomania", {"pick_count": 50, "filters": filters, "seed": 3})
         self.assertEqual(len(tickets[0]["numbers"]), 50)
-        self.assertIsNotNone(rng.weights)
-        self.assertEqual(sum(rng.weights), comb(100, 50))
+        self.assertTrue(rng.cum_weights)
+        self.assertTrue(all(left <= right for left, right in zip(rng.cum_weights, rng.cum_weights[1:])))
+        self.assertEqual(rng.cum_weights[-1], comb(100, 50))
 
 
 if __name__ == "__main__":
