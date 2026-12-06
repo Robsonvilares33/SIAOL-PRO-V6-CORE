@@ -47,6 +47,27 @@ class MilionariaTrevosRoundTests(unittest.TestCase):
         self.assertEqual(simple_direct_result["award"], "Faixa 1 · 6 acertos + 2 trevos")
         self.assertEqual(len(simple_direct_result["subbet_awards"]), 1)
 
+    def test_detailed_subbet_payload_presence_is_independent_of_awards(self):
+        draw = {"contest": 10, "numbers": [1, 2, 3, 4, 5, 6], "trevos": [1, 2]}
+        six_no_hits = {"numbers": [45, 46, 47, 48, 49, 50], "bonus": {"trevos": [4, 5]}}
+
+        detailed_six = simulate_tickets("maismilionaria", [six_no_hits], draw)[0]
+        self.assertIsNone(detailed_six["award"])
+        self.assertEqual(detailed_six["winning_subbets"], 0)
+        self.assertEqual(detailed_six["subbet_awards"], [
+            {"trevos": [4, 5], "trevo_hits": 0, "award": None},
+        ])
+        history_six = simulate_ticket_history("maismilionaria", [six_no_hits], [draw])["draws"][0]["results"][0]
+        self.assertNotIn("subbet_awards", history_six)
+        for field in ("award", "award_counts", "winning_subbets", "subbets_total"):
+            self.assertEqual(history_six[field], detailed_six[field], field)
+
+        seven = {"numbers": [1, 2, 3, 4, 5, 6, 7], "bonus": {"trevos": [1, 2]}}
+        detailed_seven = simulate_tickets("maismilionaria", [seven], draw)[0]
+        history_seven = simulate_ticket_history("maismilionaria", [seven], [draw])["draws"][0]["results"][0]
+        self.assertNotIn("subbet_awards", detailed_seven)
+        self.assertNotIn("subbet_awards", history_seven)
+
     def test_exhaustive_probability_presence_union_and_overlap_for_two_to_six(self):
         tier_defs = (
             (1, 6, (2,), "Faixa 1 · 6 acertos + 2 trevos"),
