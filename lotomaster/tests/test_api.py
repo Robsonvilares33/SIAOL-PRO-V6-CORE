@@ -306,7 +306,9 @@ class LotomasterApiTests(unittest.TestCase):
         self.assertEqual(missing_trevos.status_code, 422)
         self.assertIn("trevos", missing_trevos.json()["detail"])
         self.assertEqual(valid_ticket.status_code, 200)
-        self.assertEqual(valid_ticket.json()["results"][0]["award"], "Faixa 1 · 6 acertos + 2 trevos")
+        direct_result = valid_ticket.json()["results"][0]
+        self.assertEqual(direct_result["award"], "Faixa 1 · 6 acertos + 2 trevos")
+        self.assertEqual(len(direct_result["subbet_awards"]), 1)
 
     def test_milionaria_multiple_ticket_simulation_history_and_probability_api(self):
         draw = {"game": "maismilionaria", "contest": 8, "draw_date": "23/11/2026", "numbers": [1, 2, 3, 4, 5, 6], "trevos": [1, 2]}
@@ -324,6 +326,9 @@ class LotomasterApiTests(unittest.TestCase):
         self.assertEqual(history.json()["summary"], result["award_counts"])
         history_result = history.json()["draws"][0]["results"][0]
         self.assertEqual(history_result["subbets_total"], 13860)
+        self.assertEqual(history_result["award_counts"], result["award_counts"])
+        self.assertEqual(history_result["winning_subbets"], result["winning_subbets"])
+        self.assertNotIn("subbet_awards", history_result)
 
         probability = self.client.get("/api/v1/maismilionaria/probability?pick_count=12&trevo_count=6")
         self.assertEqual(probability.status_code, 200)
